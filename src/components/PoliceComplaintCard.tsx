@@ -1,3 +1,4 @@
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -114,9 +115,9 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
     const cleaned = trustedPhone.replace(/\D/g, '');
     if (cleaned.length >= 10) {
       const phoneWithCountry = cleaned.length === 10 ? `91${cleaned}` : cleaned;
-      window.open(`https://wa.me/${phoneWithCountry}?text=${encoded}`, '_blank');
+      window.open(`https://wa.me{phoneWithCountry}?text=${encoded}`, '_blank');
     } else {
-      window.open(`https://wa.me/?text=${encoded}`, '_blank');
+      window.open(`https://wa.me{encoded}`, '_blank');
     }
   };
 
@@ -253,3 +254,62 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
               </div>
             </div>
           </div>
+Use code with caution.
+Toll-Free
+
+Dial 112 Police Emergency
+
+Immediate Police Intervention & Protection
+
+
+
+
+24/7 ERSS
+
+
+Nearest Station
+
+{portalCopied ? 'Draft Copied! Opening...' : 'National Portal'}
+
+Alert Family
+
+Optional Trusted WhatsApp Number (Family / Lawyer / Friend):
+
+<input
+type="tel"
+value={trustedPhone}
+onChange={(e) => handlePhoneChange(e.target.value)}
+placeholder="e.g. 9840123456 (or leave empty to pick)"
+className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-500"
+/>
+Legal Cyber FIR Draft (BNS & IT Act 2000)
+
+
+<button
+onClick={() => setIsExpanded(!isExpanded)}
+className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300 transition-colors"
+>
+{isExpanded ? 'Collapse' : 'Expand Full Draft'}
+
+
+{copied ?  : }
+{copied ? 'Copied!' : 'Copy Police Complaint'}
+
+
+
+Email SP Cyber Crime
+
+
+<pre
+className={text-[11px] font-mono text-slate-300 whitespace-pre-wrap bg-slate-900/90 p-3 rounded-lg border border-slate-800/80 overflow-x-auto leading-relaxed ${ isExpanded ? '' : 'max-h-48 overflow-y-hidden' }}
+>
+{dynamicReportText}
+
+
+
+);
+};
+
+<FollowUp>
+Click **Copy** on the code block above, paste it into **`src/components/PoliceComplaintCard.tsx`** on GitHub, and click **Commit changes**—then record your **2.5-minute YouTube walkthrough** on your live Vercel link and paste your **YouTube URL** here!
+</FollowUp>
