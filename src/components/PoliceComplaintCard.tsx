@@ -191,40 +191,6 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
           </div>
         )}
 
-        <div className="p-3.5 bg-slate-950/90 rounded-lg border border-slate-800 text-xs space-y-2">
-          {hasCoords ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <MapPin className="w-4 h-4 text-emerald-400 shrink-0 animate-pulse" />
-                <div className="font-bold text-emerald-300">
-                  Approximate location: {location.lat!.toFixed(5)}° N,{' '}
-                  {location.lng!.toFixed(5)}° E
-                </div>
-              </div>
-              <button
-                onClick={onRequestLocation}
-                className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 border border-slate-700 shrink-0"
-              >
-                Refresh
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-amber-300 font-semibold">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{location.address}</span>
-              </div>
-              <input
-                type="text"
-                value={userTypedArea}
-                onChange={(e) => setUserTypedArea(e.target.value)}
-                placeholder="Optional: Type your city or area for the FIR draft..."
-                className="w-full px-3 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-200 text-xs focus:outline-none focus:border-amber-500"
-              />
-            </div>
-          )}
-        </div>
-      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <a
