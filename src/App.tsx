@@ -1,3 +1,4 @@
+
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -9,25 +10,45 @@ import { VoiceController } from './components/VoiceController';
 import { DictationBox } from './components/DictationBox';
 import { ResultCard } from './components/ResultCard';
 import { PoliceComplaintCard } from './components/PoliceComplaintCard';
-
 import { RecentChecksDrawer } from './components/RecentChecksDrawer';
 import { useVoiceShield } from './hooks/useVoiceShield';
 import { useUserLocation } from './hooks/useUserLocation';
-import { analyzeVoiceText, isHandsFreeCommandOnly } from './utils/scamAnalyzer';
+import {
+  analyzeVoiceText,
+  isHandsFreeCommandOnly,
+} from './utils/scamAnalyzer';
 import { speechSpeaker } from './utils/speechSynthesis';
 import { ScamAnalysis, HistoryItem } from './types';
-import { ShieldCheck, Info } from 'lucide-react';
+import {
+  ShieldCheck,
+  Info,
+  X,
+  Copy,
+  Mail,
+  MapPin,
+  Phone,
+  FileText,
+  CheckCircle2,
+  AlertTriangle,
+} from 'lucide-react';
 
 export default function App() {
   const [analysis, setAnalysis] = useState<ScamAnalysis | null>(null);
-  const [isMuted, setIsMuted] = useState<boolean>(speechSpeaker.getIsMuted());
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
-  const [isHandsFreeTriggered, setIsHandsFreeTriggered] = useState<boolean>(false);
-  const [isCopiedNotice, setIsCopiedNotice] = useState<boolean>(false);
-  const lastSpokenAnalysisRef = useRef<string | null>(null);
+  const [complaintAnalysis, setComplaintAnalysis] =
+    useState<ScamAnalysis | null>(null);
 
-  // 100% Dynamic Browser Geolocation hook (zero hardcoded cities)
+  const [isComplaintOpen, setIsComplaintOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(speechSpeaker.getIsMuted());
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isHandsFreeTriggered, setIsHandsFreeTriggered] = useState(false);
+  const [isCopiedNotice, setIsCopiedNotice] = useState(false);
+
+  const lastSpokenAnalysisRef = useRef<string | null>(null);
+  const activeTranscriptRef = useRef('');
+  const currentLanguageRef = useRef<'en-IN' | 'ta-IN'>('en-IN');
+  const wisprTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
   const {
     location,
     permissionPromptNotice,
@@ -35,72 +56,89 @@ export default function App() {
     getNearestPoliceMapsUrl,
   } = useUserLocation();
 
-  // Load history from localStorage on startup
+  // Load history
   useEffect(() => {
     try {
       const stored = localStorage.getItem('kural_kavasam_history');
       if (stored) {
         setHistory(JSON.parse(stored));
       }
-    } catch (e) {
-      console.warn('Failed to parse localStorage history:', e);
+    } catch (error) {
+      console.warn('History loading error:', error);
     }
   }, []);
 
-  // Save history helper
-  const saveToHistory = useCallback((text: string, result: ScamAnalysis, lang: 'en-IN' | 'ta-IN') => {
-    if (result.threatLevel === 'IDLE' || !text.trim() || isHandsFreeCommandOnly(text)) return;
-
-    const newItem: HistoryItem = {
-      id: Date.now().toString(),
-      timestamp: Date.now(),
-      text,
-      threatLevel: result.threatLevel,
-      categoryTitle: result.categoryTitle,
-      demandedAmount: result.demandedAmount,
-      redFlagsCount: result.redFlags.length,
-      language: lang,
-    };
-
-    setHistory((prev) => {
-      const filtered = prev.filter((item) => item.text !== text);
-      const updated = [newItem, ...filtered].slice(0, 15);
-      try {
-        localStorage.setItem('kural_kavasam_history', JSON.stringify(updated));
-      } catch (err) {
-        console.warn('LocalStorage save error:', err);
+  // Save analysis history
+  const saveToHistory = useCallback(
+    (
+      text: string,
+      result: ScamAnalysis,
+      lang: 'en-IN' | 'ta-IN'
+    ) => {
+      if (
+        result.threatLevel === 'IDLE' ||
+        !text.trim() ||
+        isHandsFreeCommandOnly(text)
+      ) {
+        return;
       }
-      return updated;
-    });
-  }, []);
 
-  const activeTranscriptRef = useRef('');
-  const currentLanguageRef = useRef<'en-IN' | 'ta-IN'>('en-IN');
+      const newItem: HistoryItem = {
+        id: Date.now().toString(),
+        timestamp: Date.now(),
+        text,
+        threatLevel: result.threatLevel,
+        categoryTitle: result.categoryTitle,
+        demandedAmount: result.demandedAmount,
+        redFlagsCount: result.redFlags.length,
+        language: lang,
+      };
 
-  // Analysis function
+      setHistory((previous) => {
+        const filtered = previous.filter(
+          (item) => item.text !== text
+        );
+
+        const updated = [newItem, ...filtered].slice(0, 15);
+
+        try {
+          localStorage.setItem(
+            'kural_kavasam_history',
+            JSON.stringify(updated)
+          );
+        } catch (error) {
+          console.warn('History saving error:', error);
+        }
+
+        return updated;
+      });
+    },
+    []
+  );
+
+  // Analyze incoming speech or manual text
   const handleAnalyze = useCallback(
     (textToAnalyze: string) => {
-      if (!textToAnalyze || textToAnalyze.trim().length === 0) return;
+      if (!textToAnalyze?.trim()) return;
 
-      // Do not evaluate command phrase as a scam
       if (isHandsFreeCommandOnly(textToAnalyze)) {
         return;
       }
 
       activeTranscriptRef.current = textToAnalyze;
+
       const result = analyzeVoiceText(textToAnalyze, location);
+
       setAnalysis(result);
 
-
-
-      // Check if hands-free was detected in text
       if (result.isHandsFreeTrigger) {
         setIsHandsFreeTriggered(true);
-        setTimeout(() => setIsHandsFreeTriggered(false), 6000);
+
+        window.setTimeout(() => {
+          setIsHandsFreeTriggered(false);
+        }, 6000);
       }
 
-      // Fix 1: Always speak clear, audible English safety warning (100% loud on all devices)
-      // while all visual on-screen alerts remain bilingual in English and Tamil
       if (
         result.threatLevel !== 'IDLE' &&
         lastSpokenAnalysisRef.current !== textToAnalyze
@@ -109,116 +147,178 @@ export default function App() {
         speechSpeaker.speak(result.spokenWarningText);
       }
 
-      saveToHistory(textToAnalyze, result, currentLanguageRef.current);
+      saveToHistory(
+        textToAnalyze,
+        result,
+        currentLanguageRef.current
+      );
     },
     [location, saveToHistory]
   );
 
-  // Fix 3: Reliable hands-on voice command:
-  // "Send the police command", "send the police complaint", "file a complaint", etc.
-  // Never treat as scam transcript. Keep previous transcript intact.
-  // Immediately copy illegal cyber FIR draft with live GPS to clipboard.
-  // Display prominent Top Action Banner with direct working links for Tamil Nadu Cyber Crime Police Station.
+  // NEW: Open an actual police complaint popup
   const handleHandsFreeTrigger = useCallback(() => {
-    setIsHandsFreeTriggered(true);
-    setIsCopiedNotice(true);
-
-    // Speak exact required announcement in crystal-clear voice
-    speechSpeaker.speak('Your cybercrime complaint with live GPS location is copied and ready. Call 1930 immediately to freeze any fraudulent transfer, or tap the screen buttons to email Tamil Nadu Cyber Crime or open the nearest police station on Google Maps.');
-
-    // Ensure we have an active analysis (keep previous scam intent intact!)
     let currentAnalysis = analysis;
+
     if (!currentAnalysis || currentAnalysis.threatLevel === 'IDLE') {
       const fallbackText =
         activeTranscriptRef.current.trim() ||
-        'Urgent incident: Extortion threat detected via Kural Kavasam voice shield.';
+        'Urgent incident: suspected cyber fraud reported by the user.';
+
       currentAnalysis = analyzeVoiceText(fallbackText, location);
       setAnalysis(currentAnalysis);
     }
 
-    // Immediately copy the illegal cyber FIR draft with live GPS coordinates to the clipboard
-    const complaintText = currentAnalysis.policeComplaintDraft.fullReportText;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(complaintText).catch(() => {});
+    // Keep a separate snapshot for the complaint popup
+    setComplaintAnalysis(currentAnalysis);
+
+    // Open popup immediately
+    setIsComplaintOpen(true);
+    setIsHandsFreeTriggered(true);
+    setIsCopiedNotice(false);
+
+    // Request GPS if not already available
+    if (!location.isLiveGps) {
+      try {
+        requestLocation();
+      } catch (error) {
+        console.warn('GPS request error:', error);
+      }
     }
 
-    // Scroll to the immediate police station and cybercrime complaint dossier
-    setTimeout(() => {
-      const panel = document.getElementById('police-complaint-section');
-      if (panel) {
-        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 250);
+    speechSpeaker.speak(
+      'Your complaint details are ready. Review the complaint and choose copy or email. If money has been lost, call 1930 immediately.'
+    );
 
-    // Trigger official complaint email draft to SP Tamil Nadu Cyber Crime Wing
-    setTimeout(() => {
-      const latStr = location.lat !== null ? location.lat.toFixed(5) : 'Not attached';
-      const lngStr = location.lng !== null ? location.lng.toFixed(5) : 'Not attached';
-      const areaStr = location.area || location.city || (location.isLiveGps ? 'Live GPS Location' : 'Location Not Detected');
-      const subject = encodeURIComponent(
-        `URGENT: Legal Cyber FIR Report - ${currentAnalysis?.categoryTitle || 'Extortion & Cyber Fraud'} at GPS [${latStr}, ${lngStr}] (${areaStr})`
-      );
-      const body = encodeURIComponent(complaintText);
-      const to = 'sp-cybercrime.tnpolice@gov.in';
-      const cc = 'cwc-cybercrime.tnpolice@gov.in';
-      window.location.href = `mailto:${to}?cc=${cc}&subject=${subject}&body=${body}`;
-    }, 1200);
+    window.setTimeout(() => {
+      setIsHandsFreeTriggered(false);
+    }, 8000);
+  }, [analysis, location, requestLocation]);
 
-    setTimeout(() => setIsHandsFreeTriggered(false), 8000);
-  }, [analysis, location]);
-
-  const wisprTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-
+  // Voice command hook
   const handleMicBlocked = useCallback(() => {
-    setTimeout(() => {
-      if (wisprTextareaRef.current) {
-        wisprTextareaRef.current.focus();
-      }
+    window.setTimeout(() => {
+      wisprTextareaRef.current?.focus();
     }, 120);
   }, []);
 
-  // Voice Shield hook
   const voiceShield = useVoiceShield({
     onAnalyze: handleAnalyze,
     onHandsFreeTrigger: handleHandsFreeTrigger,
     onMicBlocked: handleMicBlocked,
   });
 
-  // Safe non-blocking GPS location trigger when Start Shield is clicked
+  // Start and stop voice shield
   const handleToggleVoiceShield = () => {
     if (!voiceShield.isListening) {
-      // Trigger navigation.geolocation in a separate non-blocking try-catch
-      // so the location permission prompt NEVER blocks the microphone from starting
-      setTimeout(() => {
+      window.setTimeout(() => {
         try {
           requestLocation();
-        } catch (err) {
-          console.warn('Non-blocking GPS trigger safely caught:', err);
+        } catch (error) {
+          console.warn('GPS safely unavailable:', error);
         }
       }, 0);
     }
+
     voiceShield.toggleListening();
   };
 
-  // Keep language ref updated
+  // Keep selected language updated
   useEffect(() => {
     currentLanguageRef.current = voiceShield.language;
   }, [voiceShield.language]);
 
-  // Keep transcript ref updated
+  // Keep latest transcript updated
   useEffect(() => {
     if (voiceShield.transcript) {
       activeTranscriptRef.current = voiceShield.transcript;
     }
   }, [voiceShield.transcript]);
 
-  // Dynamically update Legal Cyber FIR Draft when live GPS coordinates arrive
+  // Update analysis after GPS arrives
   useEffect(() => {
-    if (activeTranscriptRef.current && analysis && analysis.threatLevel !== 'IDLE') {
-      const updated = analyzeVoiceText(activeTranscriptRef.current, location);
+    if (
+      activeTranscriptRef.current &&
+      analysis &&
+      analysis.threatLevel !== 'IDLE'
+    ) {
+      const updated = analyzeVoiceText(
+        activeTranscriptRef.current,
+        location
+      );
+
       setAnalysis(updated);
     }
-  }, [location.lat, location.lng, location.area, location.city]);
+  }, [
+    location.lat,
+    location.lng,
+    location.area,
+    location.city,
+  ]);
+
+  // Also refresh complaint snapshot with updated location
+  useEffect(() => {
+    if (
+      isComplaintOpen &&
+      complaintAnalysis &&
+      activeTranscriptRef.current
+    ) {
+      const updated = analyzeVoiceText(
+        activeTranscriptRef.current,
+        location
+      );
+
+      setComplaintAnalysis(updated);
+    }
+  }, [
+    location.lat,
+    location.lng,
+    location.area,
+    location.city,
+    isComplaintOpen,
+  ]);
+
+  // Copy complaint
+  const handleCopyComplaint = async () => {
+    if (!complaintAnalysis) return;
+
+    const complaintText =
+      complaintAnalysis.policeComplaintDraft.fullReportText;
+
+    try {
+      await navigator.clipboard.writeText(complaintText);
+      setIsCopiedNotice(true);
+
+      window.setTimeout(() => {
+        setIsCopiedNotice(false);
+      }, 3000);
+    } catch (error) {
+      console.error('Clipboard failed:', error);
+      alert(
+        'Clipboard access failed. Please select and copy the complaint manually.'
+      );
+    }
+  };
+
+  // Email complaint only after user presses the email button
+  const handleEmailComplaint = () => {
+    if (!complaintAnalysis) return;
+
+    const complaintText =
+      complaintAnalysis.policeComplaintDraft.fullReportText;
+
+    const subject = encodeURIComponent(
+      `Cybercrime complaint - ${complaintAnalysis.categoryTitle}`
+    );
+
+    const body = encodeURIComponent(complaintText);
+
+    const to = 'sp-cybercrime.tnpolice@gov.in';
+    const cc = 'cwc-cybercrime.tnpolice@gov.in';
+
+    window.location.href =
+      `mailto:${to}?cc=${cc}&subject=${subject}&body=${body}`;
+  };
 
   const handleToggleMute = () => {
     const next = !isMuted;
@@ -236,9 +336,14 @@ export default function App() {
     handleAnalyze(item.text);
   };
 
+  const closeComplaint = () => {
+    setIsComplaintOpen(false);
+    setIsCopiedNotice(false);
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500/30 selection:text-amber-200">
-      {/* Top Bar Header */}
+
       <Header
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
@@ -246,25 +351,26 @@ export default function App() {
         historyCount={history.length}
       />
 
-      {/* Main Single-Screen Content Container */}
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
-
-        {/* Hero Branding & Theme Subtext */}
+        {/* Branding */}
         <div className="text-center space-y-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] text-amber-400 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             kural kavasam · everyday access for all
           </div>
+
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
             Voice Anti-Scam & Digital Arrest Shield
           </h1>
+
           <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed">
-            Real-time voice protection against digital arrest threats, UPI QR traps, CBI extortion, and banking phishing across India.
+            Real-time voice protection against digital arrest threats,
+            UPI QR traps, CBI extortion, and banking phishing across India.
           </p>
         </div>
 
-        {/* Prominent Microphone Voice Controller (Top Center) */}
+        {/* Voice controller */}
         <VoiceController
           isListening={voiceShield.isListening}
           language={voiceShield.language}
@@ -276,7 +382,7 @@ export default function App() {
           threatLevel={analysis?.threatLevel || 'IDLE'}
         />
 
-        {/* Dictation Box & Quick One-Tap Test Chips */}
+        {/* Transcript */}
         <DictationBox
           transcript={voiceShield.transcript}
           interimText={voiceShield.interimText}
@@ -290,7 +396,7 @@ export default function App() {
           }}
         />
 
-        {/* Results Card */}
+        {/* Analysis results */}
         {analysis && (
           <ResultCard
             analysis={analysis}
@@ -300,27 +406,50 @@ export default function App() {
           />
         )}
 
-        {/* Immediate Nearby Police Station Complaint Card (High Risk or Suspicious) */}
-        {analysis && (analysis.threatLevel === 'HIGH_RISK' || analysis.threatLevel === 'SUSPICIOUS') && (
-          <PoliceComplaintCard
-            analysis={analysis}
-            location={location}
-            permissionPromptNotice={permissionPromptNotice}
-            onRequestLocation={requestLocation}
-            getNearestPoliceMapsUrl={getNearestPoliceMapsUrl}
-            isHandsFreeTriggered={isHandsFreeTriggered}
-          />
-        )}
+        {/* Complaint information for suspicious/high-risk calls */}
+        {analysis &&
+          (analysis.threatLevel === 'HIGH_RISK' ||
+            analysis.threatLevel === 'SUSPICIOUS') && (
+            <PoliceComplaintCard
+              analysis={analysis}
+              location={location}
+              permissionPromptNotice={permissionPromptNotice}
+              onRequestLocation={requestLocation}
+              getNearestPoliceMapsUrl={getNearestPoliceMapsUrl}
+              isHandsFreeTriggered={isHandsFreeTriggered}
+            />
+          )}
 
-        {/* Everyday Access & Citizen Rights Advisory Section */}
+        {/* Manual complaint popup button */}
+        {analysis &&
+          (analysis.threatLevel === 'HIGH_RISK' ||
+            analysis.threatLevel === 'SUSPICIOUS') && (
+            <button
+              onClick={() => {
+                setComplaintAnalysis(analysis);
+                setIsComplaintOpen(true);
+              }}
+              className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 p-4 flex items-center justify-center gap-2 text-amber-300 font-semibold transition"
+            >
+              <FileText size={19} />
+              View Police Complaint
+            </button>
+          )}
+
+        {/* Citizen awareness */}
         <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800/80 text-xs text-slate-400 space-y-2">
           <div className="flex items-center gap-2 text-slate-300 font-semibold">
             <Info className="w-4 h-4 text-amber-400" />
             <span>Understanding Digital Arrest & UPI Traps in India</span>
           </div>
+
           <p className="leading-relaxed">
-            Scammers frequently disguise themselves in police uniforms, forged CBI credentials, or send fraudulent QR codes claiming to credit money. Under Indian Law, <strong>no police or court conducts arrests over Skype or WhatsApp, and you NEVER need to scan a QR code or enter your UPI PIN to receive money.</strong>
+            Scammers frequently disguise themselves as police officers,
+            use forged CBI credentials, or send fraudulent QR codes.
+            Police do not conduct arrests over Skype or WhatsApp.
+            Never scan a QR code or enter your UPI PIN to receive money.
           </p>
+
           <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-slate-400 font-mono">
             <span className="flex items-center gap-1 text-emerald-400">
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -334,16 +463,200 @@ export default function App() {
         </div>
       </main>
 
-      {/* Footer showing alone: kural kavasam · everyday access for all */}
+      {/* POLICE COMPLAINT MODAL */}
+      {isComplaintOpen && complaintAnalysis && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={closeComplaint}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="complaint-title"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-900 border border-amber-500/40 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="sticky top-0 z-10 bg-slate-900 border-b border-slate-800 p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-amber-500/15">
+                  <ShieldCheck className="text-amber-400" size={25} />
+                </div>
+
+                <div>
+                  <h2
+                    id="complaint-title"
+                    className="font-bold text-white text-lg"
+                  >
+                    Police Complaint Assistant
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Kural Kavasam · Cyber Safety
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={closeComplaint}
+                aria-label="Close complaint"
+                className="p-2 rounded-lg hover:bg-slate-800 text-slate-400"
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-5">
+
+              {/* Risk information */}
+              <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <AlertTriangle className="text-red-400" size={20} />
+                  <span className="text-red-300 font-bold">
+                    Detected Risk: {complaintAnalysis.threatLevel}
+                  </span>
+                </div>
+
+                <h3 className="text-white font-semibold">
+                  {complaintAnalysis.categoryTitle}
+                </h3>
+
+                <p className="text-sm text-slate-300 mt-1">
+                  Review the detected risk and complaint information
+                  before contacting the authorities.
+                </p>
+              </div>
+
+              {/* GPS information */}
+              <div className="rounded-xl bg-slate-800/70 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-amber-300 font-semibold">
+                  <MapPin size={18} />
+                  Location Information
+                </div>
+
+                <p className="text-sm text-slate-300">
+                  Area: {location.area || location.city || 'Not detected'}
+                </p>
+
+                <p className="text-sm text-slate-300">
+                  Latitude: {location.lat ?? 'Not available'}
+                </p>
+
+                <p className="text-sm text-slate-300">
+                  Longitude: {location.lng ?? 'Not available'}
+                </p>
+
+                <p className="text-xs text-slate-400">
+                  {location.isLiveGps
+                    ? 'Live GPS location available'
+                    : 'Live GPS location not yet verified'}
+                </p>
+
+                {!location.isLiveGps && (
+                  <button
+                    onClick={requestLocation}
+                    className="text-xs text-amber-300 underline"
+                  >
+                    Request location permission
+                  </button>
+                )}
+              </div>
+
+              {/* Complaint report */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-white font-semibold">
+                  <FileText size={19} className="text-amber-400" />
+                  Complaint Report
+                </div>
+
+                <textarea
+                  readOnly
+                  value={
+                    complaintAnalysis.policeComplaintDraft.fullReportText
+                  }
+                  rows={12}
+                  className="w-full resize-y rounded-xl bg-slate-950 border border-slate-700 p-4 text-xs sm:text-sm text-slate-300 leading-relaxed focus:outline-none focus:border-amber-500"
+                />
+
+                <p className="text-xs text-slate-500">
+                  This is an AI-generated draft. Verify all details,
+                  add any missing incident information, and review it
+                  before submitting an official complaint.
+                </p>
+              </div>
+
+              {/* Action buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                <button
+                  onClick={handleCopyComplaint}
+                  className="rounded-xl p-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center justify-center gap-2 transition"
+                >
+                  {isCopiedNotice ? (
+                    <>
+                      <CheckCircle2 size={19} />
+                      Copied Successfully
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={19} />
+                      Copy Complaint
+                    </>
+                  )}
+                </button>
+
+                <button
+                  onClick={handleEmailComplaint}
+                  className="rounded-xl p-3 bg-blue-600 hover:bg-blue-500 text-white font-bold flex items-center justify-center gap-2 transition"
+                >
+                  <Mail size={19} />
+                  Prepare Email
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <a
+                  href="tel:1930"
+                  className="rounded-xl p-3 bg-emerald-600/20 border border-emerald-500/30 text-emerald-300 font-semibold text-center flex items-center justify-center gap-2"
+                >
+                  <Phone size={18} />
+                  Call 1930
+                </a>
+
+                <a
+                  href="https://cybercrime.gov.in/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-xl p-3 bg-slate-800 border border-slate-700 text-white font-semibold text-center flex items-center justify-center gap-2"
+                >
+                  <ShieldCheck size={18} />
+                  Cybercrime Portal
+                </a>
+              </div>
+
+              <button
+                onClick={closeComplaint}
+                className="w-full rounded-xl border border-slate-700 p-3 text-slate-400 hover:bg-slate-800 transition"
+              >
+                Close Complaint
+              </button>
+
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Footer */}
       <footer className="border-t border-slate-900 py-6 px-4 text-center text-xs text-slate-400 bg-slate-950">
         <div className="max-w-4xl mx-auto flex items-center justify-center gap-2">
-          <span className="font-semibold text-slate-300">kural kavasam</span>
+          <span className="font-semibold text-slate-300">
+            kural kavasam
+          </span>
           <span>·</span>
           <span>everyday access for all</span>
         </div>
       </footer>
 
-      {/* Recent Checks History Drawer */}
+      {/* History drawer */}
       <RecentChecksDrawer
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
@@ -351,6 +664,7 @@ export default function App() {
         onSelectHistoryItem={handleSelectHistoryItem}
         onClearHistory={handleClearHistory}
       />
+
     </div>
   );
 }
