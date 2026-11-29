@@ -78,9 +78,8 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
   const mapsUrl = 'https://google.com';
 
   const hasCoords = location.lat !== null && location.lng !== null;
-  const mapsLink = 'https://google.com';
   const locDescription = hasCoords
-    ? `Approximate location: ${location.lat!.toFixed(5)}° N, ${location.lng!.toFixed(5)}° E (${mapsLink})`
+    ? `Approximate location: ${location.lat!.toFixed(5)}° N, ${location.lng!.toFixed(5)}° E`
     : userTypedArea.trim()
     ? `Location unavailable (User typed area: ${userTypedArea})`
     : 'Location unavailable';
@@ -92,7 +91,7 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
     )
     .replace(
       /Generated with Real GPS Coordinates:[\s\S]*$/,
-      `Google Maps Link: ${mapsLink}`
+      `Nearest Police Station Search: ${mapsUrl}`
     );
 
   const handleCopyComplaint = () => {
@@ -109,7 +108,7 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
   };
 
   const handleWhatsAppSend = () => {
-    const message = `*URGENT: CYBER EXTORTION INCIDENT REPORT*\n\nI encountered a suspected cyber scam / digital extortion attempt.\n\n*Incident Details:*\n- Threat: ${analysis.categoryTitle}\n- Demanded Amount: ${analysis.demandedAmount || 'None specified'}\n- Location: ${locDescription}\n- Google Maps: ${mapsLink}\n\n*Statement / Transcript:*\n"${complaint.fullReportText.slice(0, 900)}..."\n\n_Protected via Kural Kavasam Voice Anti-Scam Shield_`;
+    const message = `*URGENT: CYBER EXTORTION INCIDENT REPORT*\n\nI encountered a suspected cyber scam / digital extortion attempt.\n\n*Incident Details:*\n- Threat: ${analysis.categoryTitle}\n- Demanded Amount: ${analysis.demandedAmount || 'None specified'}\n- Location: ${locDescription}\n\n*Statement / Transcript:*\n"${complaint.fullReportText.slice(0, 900)}..."\n\n_Protected via Kural Kavasam Voice Anti-Scam Shield_`;
     const encoded = encodeURIComponent(message);
 
     const cleaned = trustedPhone.replace(/\D/g, '');
@@ -195,24 +194,11 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
         <div className="p-3.5 bg-slate-950/90 rounded-lg border border-slate-800 text-xs space-y-2">
           {hasCoords ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 mt-0.5 text-emerald-400 shrink-0 animate-pulse" />
-                <div className="space-y-0.5">
-                  <div className="font-bold text-emerald-300">
-                    Approximate location: {location.lat!.toFixed(5)}° N,{' '}
-                    {location.lng!.toFixed(5)}° E
-                  </div>
-                  <p className="text-[11px] text-slate-300">
-                    Google Maps:{' '}
-                    <a
-                      href={mapsLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-amber-400 underline"
-                    >
-                      {mapsLink}
-                    </a>
-                  </p>
+              <div className="flex items-center gap-2.5">
+                <MapPin className="w-4 h-4 text-emerald-400 shrink-0 animate-pulse" />
+                <div className="font-bold text-emerald-300">
+                  Approximate location: {location.lat!.toFixed(5)}° N,{' '}
+                  {location.lng!.toFixed(5)}° E
                 </div>
               </div>
               <button
@@ -254,9 +240,19 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
               </div>
             </div>
           </div>
-Use code with caution.
-Toll-Free
+          <span className="text-[10px] uppercase px-2 py-0.5 rounded bg-red-800/80">
+            Toll-Free
+          </span>
+        </a>
 
+        <a
+          href="tel:112"
+          className="flex items-center justify-between p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold shadow-lg transition-all"
+        >
+          <div className="flex items-center gap-2.5">
+            <PhoneCall className="w-5 h-5 text-amber-400 shrink-0" />
+            <div>
+Use code with caution.
 Dial 112 Police Emergency
 
 Immediate Police Intervention & Protection
@@ -309,7 +305,3 @@ className={text-[11px] font-mono text-slate-300 whitespace-pre-wrap bg-slate-900
 
 );
 };
-
-<FollowUp>
-Click **Copy** on the code block above, paste it into **`src/components/PoliceComplaintCard.tsx`** on GitHub, and click **Commit changes**—then record your **2.5-minute YouTube walkthrough** on your live Vercel link and paste your **YouTube URL** here!
-</FollowUp>
