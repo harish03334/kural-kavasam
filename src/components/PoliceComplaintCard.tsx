@@ -1,4 +1,3 @@
-
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -256,7 +255,6 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
         </button>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800">
 Use code with caution.
 Optional Trusted WhatsApp Number (Family / Lawyer / Friend):
 
@@ -294,4 +292,3 @@ className={text-[11px] font-mono text-slate-300 whitespace-pre-wrap bg-slate-900
 
 );
 };
-
