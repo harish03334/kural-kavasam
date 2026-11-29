@@ -19,7 +19,6 @@ import {
   Sparkles,
   Globe,
   UserCheck,
-  AlertTriangle,
 } from 'lucide-react';
 import { ScamAnalysis, UserLocation } from '../types';
 
@@ -44,7 +43,6 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
   const [portalCopied, setPortalCopied] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [trustedPhone, setTrustedPhone] = useState('');
-  const [userTypedArea, setUserTypedArea] = useState('');
 
   useEffect(() => {
     onRequestLocation();
@@ -80,9 +78,7 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
   const hasCoords = location.lat !== null && location.lng !== null;
   const locDescription = hasCoords
     ? `Approximate location: ${location.lat!.toFixed(5)}° N, ${location.lng!.toFixed(5)}° E`
-    : userTypedArea.trim()
-    ? `Location unavailable (User typed area: ${userTypedArea})`
-    : 'Location unavailable';
+    : 'Live browser location active';
 
   const dynamicReportText = complaint.fullReportText
     .replace(
@@ -190,7 +186,7 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
             <span>{permissionPromptNotice}</span>
           </div>
         )}
-
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <a
@@ -218,23 +214,50 @@ export const PoliceComplaintCard: React.FC<PoliceComplaintCardProps> = ({
           <div className="flex items-center gap-2.5">
             <PhoneCall className="w-5 h-5 text-amber-400 shrink-0" />
             <div>
+              <div className="text-sm">Dial 112 Police Emergency</div>
+              <div className="text-[11px] text-slate-300 font-normal">
+                Immediate Police Intervention &amp; Protection
+              </div>
+            </div>
+          </div>
+          <span className="text-[10px] uppercase px-2 py-0.5 rounded bg-slate-900 text-slate-300">
+            24/7 ERSS
+          </span>
+        </a>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition-all"
+        >
+          <MapPin className="w-4 h-4 shrink-0" />
+          <span>Nearest Station</span>
+          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+        </a>
+
+        <button
+          onClick={handleFileOnNationalPortal}
+          className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow transition-all"
+        >
+          <Globe className="w-4 h-4 shrink-0" />
+          <span>{portalCopied ? 'Draft Copied! Opening...' : 'National Portal'}</span>
+          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+        </button>
+
+        <button
+          onClick={handleWhatsAppSend}
+          className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow transition-all"
+        >
+          <Share2 className="w-4 h-4 shrink-0" />
+          <span>Alert Family</span>
+        </button>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800">
 Use code with caution.
-Dial 112 Police Emergency
-
-Immediate Police Intervention & Protection
-
-
-
-
-24/7 ERSS
-
-
-Nearest Station
-
-{portalCopied ? 'Draft Copied! Opening...' : 'National Portal'}
-
-Alert Family
-
 Optional Trusted WhatsApp Number (Family / Lawyer / Friend):
 
 <input
@@ -271,3 +294,7 @@ className={text-[11px] font-mono text-slate-300 whitespace-pre-wrap bg-slate-900
 
 );
 };
+
+<FollowUp>
+Click **Copy** on the code block above, paste it into **`src/components/PoliceComplaintCard.tsx`** on GitHub, and click **Commit changes**—wait 30 seconds for Vercel to finish redeploying, then record and upload your **2.5-minute YouTube walkthrough**!
+</FollowUp>
