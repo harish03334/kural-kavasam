@@ -85,7 +85,6 @@ export function useUserLocation() {
       console.warn('Reverse geocoding error or timeout:', e);
     }
 
-    // If reverse geocode times out or fails, preserve exact live coordinates without fake cities
     setLocation({
       lat,
       lng,
@@ -139,7 +138,6 @@ export function useUserLocation() {
           console.warn('Geolocation error:', err);
           setPermissionPromptNotice(null);
           if (err.code === 1) {
-            // Permission denied: strictly show requested error message without any fake city
             setLocation({
               lat: null,
               lng: null,
@@ -153,7 +151,6 @@ export function useUserLocation() {
               error: 'GPS permission needed. Please enable the browser location',
             });
           } else {
-            // Position unavailable or timeout
             setLocation({
               lat: null,
               lng: null,
@@ -193,7 +190,6 @@ export function useUserLocation() {
     }
   }, []);
 
-  // Listen to browser permission state if available: auto-fetch if permission is granted
   useEffect(() => {
     if ('permissions' in navigator && navigator.permissions.query) {
       navigator.permissions
@@ -221,18 +217,13 @@ export function useUserLocation() {
             }
           };
         })
-        .catch(() => {
-          // Permissions API query not supported in this context
-        });
+        .catch(() => {});
     }
   }, [requestLocation]);
 
   const getNearestPoliceMapsUrl = useCallback(() => {
-    if (location.lat !== null && location.lng !== null) {
-      return `https://www.google.com/maps/search/cyber+crime+police+station/@${location.lat},${location.lng},15z`;
-    }
-    return `https://www.google.com/maps/search/cyber+crime+police+station`;
-  }, [location.lat, location.lng]);
+    return 'https://google.com';
+  }, []);
 
   return {
     location,
