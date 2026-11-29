@@ -295,6 +295,3 @@ className={text-[11px] font-mono text-slate-300 whitespace-pre-wrap bg-slate-900
 );
 };
 
-<FollowUp>
-Click **Copy** on the code block above, paste it into **`src/components/PoliceComplaintCard.tsx`** on GitHub, and click **Commit changes**—wait 30 seconds for Vercel to finish redeploying, then record and upload your **2.5-minute YouTube walkthrough**!
-</FollowUp>
